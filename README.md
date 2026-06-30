@@ -1,18 +1,38 @@
-# N2SQL — Natural Language Analytics
+# N2SQL — Natural Language Analytics Platform
 
-Query any PostgreSQL or MySQL database in plain English. Ask a question, get SQL + results + a confidence score that tells you whether to trust the answer.
+Query any PostgreSQL or MySQL database in plain English, raw SQL, or both. Every result ships with a confidence score, automatic chart detection, and a semantic validator that catches wrong answers before you see them.
+
+---
 
 ## What makes this different
 
-Most NLP-to-SQL tools generate SQL and return results. They fail silently — the query runs, the chart loads, the number is wrong. N2SQL adds two layers that don't exist in existing tools:
+Most NLP-to-SQL tools generate SQL and return results — silently wrong results. N2SQL adds two layers that don't exist in any current production tool:
 
-**1. Pre-SQL ambiguity detection**
-Before generating any SQL, the system scores how ambiguous your query is against the schema. If the score is above the threshold, it surfaces the top interpretations and asks you to pick one — instead of silently guessing.
+**Pre-SQL ambiguity detection**
+Before generating SQL, the system scores your query 0–1 against the live schema. If the score crosses the threshold, it surfaces the top interpretations and asks you to pick — instead of guessing.
 
-**2. Post-execution semantic validation**
-After the query runs, a second LLM pass checks whether the results make semantic sense: negative revenue, empty results when data should exist, aggregation column mismatches. Every result ships with a confidence score (high / medium / low) and a plain-English explanation.
+**Post-execution semantic validation**
+After the query runs, a second LLM pass checks whether the results make sense: negative revenue, empty results when data should exist, wrong aggregation columns. Every result gets a confidence badge (high / medium / low) with a plain-English explanation.
 
-Combined, this addresses the #1 enterprise complaint about NLP-to-SQL: *wrong answers that look right.*
+These two layers directly address what the 2026 enterprise NLP-to-SQL literature identifies as the hardest unsolved problem: *wrong answers that look right.*
+
+---
+
+## Features
+
+| Feature | Description |
+|---|---|
+| **AI Query** | Ask questions in plain English — SQL is generated, executed, and validated automatically |
+| **SQL Editor** | Raw SQL mode with syntax highlighting, `⌘ Enter` to run, Tab to indent, execution time display |
+| **Schema Explorer** | Live sidebar showing all tables and columns fetched from your database on connect |
+| **Table Preview** | Click any table in the sidebar to see the top 5 rows instantly |
+| **Auto Charts** | Results automatically rendered as bar, line, area, or pie charts based on data shape |
+| **Ambiguity Resolver** | Detects vague queries and shows clickable interpretations before generating SQL |
+| **Confidence Signal** | Every AI result has a 0–100% trust score with issues listed |
+| **Multi-turn context** | Follow-up questions maintain prior filters and context across a session |
+| **Database picker** | Switch between named databases from the header — pre-loaded with 4 Docker datasets |
+| **Multi-model** | Defaults to local Ollama (free, private) — switch to Claude, GPT-4o, or Gemini with your own key |
+| **CSV export** | Download any result as CSV from both AI and SQL modes |
 
 ---
 
@@ -20,12 +40,12 @@ Combined, this addresses the #1 enterprise complaint about NLP-to-SQL: *wrong an
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 15 + TypeScript + Tailwind CSS |
-| Backend | FastAPI (Python 3.12) |
-| Default LLM | Ollama (local, open-source — no API key needed) |
-| Optional LLMs | Claude (Anthropic), GPT-4o (OpenAI), Gemini (Google) |
-| Databases | PostgreSQL, MySQL (via SQLAlchemy) |
-| Sample data | Docker — 4 real-world databases pre-loaded |
+| Frontend | Next.js 15 · TypeScript · Tailwind CSS · Recharts |
+| Backend | FastAPI · Python 3.12 · SQLAlchemy |
+| Default LLM | Ollama (local, open-source — no API key, no data leaves your machine) |
+| Optional LLMs | Claude (Anthropic) · GPT-4o (OpenAI) · Gemini (Google) |
+| Databases | PostgreSQL · MySQL |
+| Sample data | Docker — 4 real-world datasets pre-seeded |
 
 ---
 
@@ -46,24 +66,22 @@ Combined, this addresses the #1 enterprise complaint about NLP-to-SQL: *wrong an
 docker compose up -d
 ```
 
-This builds a custom PostgreSQL image and seeds 4 real-world databases:
+Builds a custom PostgreSQL image and seeds 4 real-world databases on first run (~2 min). Subsequent starts are instant.
 
 | Database | Connection string | Dataset |
 |---|---|---|
-| `analytics` | `postgresql://n2sql:n2sql123@localhost:5432/analytics` | E-commerce (customers, orders, products) |
-| `pagila` | `postgresql://n2sql:n2sql123@localhost:5432/pagila` | DVD rental store — 1,000 films, rental history |
+| `analytics` | `postgresql://n2sql:n2sql123@localhost:5432/analytics` | E-commerce — customers, orders, products, order items |
+| `pagila` | `postgresql://n2sql:n2sql123@localhost:5432/pagila` | DVD rental store — 1,000 films, rental history, payments |
 | `northwind` | `postgresql://n2sql:n2sql123@localhost:5432/northwind` | Classic business — 830 orders, employees, suppliers |
-| `chinook` | `postgresql://n2sql:n2sql123@localhost:5432/chinook` | Music store — 3,503 tracks, artists, invoices |
-
-First run pulls the Postgres image and downloads datasets (~2 min). Subsequent starts are instant.
+| `chinook` | `postgresql://n2sql:n2sql123@localhost:5432/chinook` | Music store — 3,503 tracks, artists, albums, invoices |
 
 ### 2. Pull an Ollama model
 
 ```bash
-ollama pull llama3.1
+ollama pull llama3.1:8b
 ```
 
-Any model works. For better SQL generation: `ollama pull sqlcoder` or `ollama pull mistral`.
+Any model works. For better SQL accuracy: `ollama pull sqlcoder` or `ollama pull mistral`.
 
 ### 3. Start the backend
 
@@ -89,30 +107,48 @@ Open **http://localhost:3000**
 
 ## Using the app
 
-### Selecting a database
-The header has a database picker pre-loaded with all 4 Docker databases. Click to switch — history and context reset automatically so there's no cross-database confusion. Use **Add database** to connect your own.
+### Database picker
+Click the database name in the top-left. A dropdown shows all registered databases — the 4 Docker datasets are pre-loaded on first launch. Use **Add database** to connect your own (name + connection string). Selection persists in localStorage.
 
-### Choosing a model
-Click the model selector (top-right). Ollama is selected by default — no key needed. To use Claude, GPT-4o, or Gemini:
-1. Paste your API key in the password field next to that provider
+### Schema explorer
+The left sidebar fetches and displays all tables and columns the moment you select a database. Click any **table name** to preview its top 5 rows in the main panel. Click the arrow to expand columns with types and primary key indicators.
+
+### AI Query mode
+Type a question in plain English and press **Enter**.
+
+The system runs three passes:
+1. **Ambiguity check** — scores your query against the schema. If ambiguous, shows interpretations to click.
+2. **SQL generation** — produces a single SELECT statement using your session history for context.
+3. **Validation** — semantic check on the result. Issues and confidence shown above the data.
+
+Previous queries in a session are kept as context — follow-ups like *"break that down by region"* or *"same for 2023"* work correctly.
+
+### SQL Editor mode
+Click the **SQL Editor** tab. Write raw SQL with full control:
+- `⌘ Enter` (or `Ctrl+Enter`) to run
+- `Tab` inserts 2 spaces
+- Execution time shown in ms
+- Enforces SELECT only — writes are blocked at the backend
+
+### Visualizations
+Both AI Query and SQL Editor results automatically detect the best chart type:
+
+| Data shape | Chart |
+|---|---|
+| Date/time column + numeric | Line chart (≤25 rows) or Area chart |
+| Category + 1 numeric, ≤8 rows | Donut / Pie chart |
+| Category + numeric | Bar chart (grouped if multiple numerics) |
+| Everything else | Table only |
+
+Toggle between **Chart** and **Table** views at any time. Export as CSV with one click.
+
+### Model selector
+Click the model button in the top-right. Ollama is selected by default — no key needed. To use a cloud model:
+1. Paste your API key in the password field next to the provider
 2. Click **Use**
-3. Select the specific model from the dropdown below
+3. Pick a specific model from the dropdown
 
-API keys are stored only in your browser (localStorage) and never sent to any server other than the provider's own API.
-
-### Querying
-Type a question in plain English and press Enter or **Run**.
-
-The system runs two passes before showing results:
-1. **Ambiguity check** — if the query maps to multiple schema interpretations, you'll be shown options to pick from
-2. **SQL generation** — produces a single SELECT statement
-3. **Execution** — runs against your database
-4. **Validation** — checks whether the result makes semantic sense
-
-Every result shows the generated SQL, a confidence badge (green / amber / red), and any issues found.
-
-### Multi-turn queries
-Previous queries in a session are kept as context. Follow-up questions like *"break that down by region"* or *"same thing but for 2023"* maintain the prior filters.
+API keys are stored only in your browser (localStorage) and sent only to the provider's own API.
 
 ---
 
@@ -121,39 +157,44 @@ Previous queries in a session are kept as context. Follow-up questions like *"br
 ```
 frontend/
   app/
-    page.tsx                  # Main query interface
+    page.tsx                    # Main layout — mode tabs, state orchestration
     components/
-      DatabaseSelector.tsx    # Named database picker (localStorage)
-      ModelSelector.tsx       # Provider switcher + API key inputs
-      AmbiguityResolver.tsx   # Pre-SQL clarification UI
-      ConfidenceSignal.tsx    # Post-execution trust badge
-      ResultsTable.tsx        # SQL + results + CSV download
+      Sidebar.tsx               # Schema explorer + query history
+      DatabaseSelector.tsx      # Named DB picker (localStorage)
+      ModelSelector.tsx         # Provider switcher + API key inputs
+      EmptyState.tsx            # Example queries per database
+      AmbiguityResolver.tsx     # Pre-SQL clarification UI
+      ConfidenceSignal.tsx      # Post-execution trust badge + progress bar
+      ResultsTable.tsx          # SQL block + Chart/Table toggle + CSV
+      ChartView.tsx             # Recharts — bar / line / area / pie
+      SqlEditor.tsx             # Raw SQL editor with results + chart
     lib/
-      api.ts                  # Backend API calls
-      types.ts                # Shared TypeScript types
-      databases.ts            # localStorage database registry
+      api.ts                    # Backend API calls
+      types.ts                  # Shared TypeScript types
+      databases.ts              # localStorage database registry
+      chartUtils.ts             # Chart type detection + data transform
 
 backend/
-  main.py                     # FastAPI app — /schema /ambiguity /query
+  main.py                       # FastAPI — /schema /ambiguity /query /run-sql /preview
   providers/
-    base.py                   # LLMProvider abstract class
-    ollama.py                 # Ollama (local)
-    anthropic.py              # Claude
-    openai_provider.py        # GPT-4o
-    gemini.py                 # Gemini
+    base.py                     # LLMProvider abstract class
+    ollama.py                   # Ollama (local, default: llama3.1:8b)
+    anthropic.py                # Claude
+    openai_provider.py          # GPT-4o
+    gemini.py                   # Gemini
   services/
-    ambiguity.py              # Pre-SQL ambiguity scoring
-    nl2sql.py                 # SQL generation (single + multi-turn)
-    validator.py              # Post-execution semantic validation
+    ambiguity.py                # Pre-SQL ambiguity scoring (0–1)
+    nl2sql.py                   # SQL generation (single + multi-turn)
+    validator.py                # Post-execution semantic validation
   db/
-    connector.py              # Schema extraction + safe query execution
+    connector.py                # Schema extraction + safe query execution
 
 db/
-  Dockerfile                  # Custom postgres:16 image with datasets baked in
+  Dockerfile                    # Custom postgres:16 with all datasets baked in
   init/
-    00_create_databases.sh    # Creates pagila, northwind, chinook DBs
-    01_analytics.sql          # E-commerce seed data
-    02_load_datasets.sh       # Loads Pagila, Northwind, Chinook from /datasets
+    00_create_databases.sh      # Creates pagila, northwind, chinook databases
+    01_analytics.sql            # E-commerce seed data
+    02_load_datasets.sh         # Loads Pagila, Northwind, Chinook from /datasets
 ```
 
 ---
@@ -161,45 +202,34 @@ db/
 ## API reference
 
 ### `POST /schema`
-Returns all tables and columns for a given connection string.
-```json
-{ "connection_string": "postgresql://..." }
-```
+Returns all tables and columns for a connection string.
 
 ### `POST /ambiguity`
-Scores a query against the schema for ambiguity.
-```json
-{ "query": "...", "connection_string": "...", "provider": { "type": "ollama" } }
-```
+Scores a natural language query for ambiguity against the schema (0–1).
 
 ### `POST /query`
-Generates SQL, executes it, validates the result.
-```json
-{
-  "query": "...",
-  "connection_string": "...",
-  "provider": { "type": "anthropic", "api_key": "sk-ant-...", "model": "claude-sonnet-4-6" },
-  "clarification": "optional hint from ambiguity resolution",
-  "history": [{ "query": "...", "sql": "..." }]
-}
-```
+Full AI pipeline: generates SQL → executes → validates. Supports clarification hints and session history.
+
+### `POST /run-sql`
+Executes raw SQL directly. SELECT only.
+
+### `POST /preview`
+Returns the first 5 rows of a named table.
 
 ---
 
 ## Stopping everything
 
 ```bash
-# Stop databases
+# Stop databases (keeps data)
 docker compose down
+
+# Stop databases and delete all data
+docker compose down -v
 
 # Kill backend
 kill $(lsof -ti:8000)
 
 # Kill frontend
 kill $(lsof -ti:3000)
-```
-
-To also delete the database volume (all data):
-```bash
-docker compose down -v
 ```
