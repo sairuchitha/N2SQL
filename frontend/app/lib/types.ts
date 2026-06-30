@@ -37,3 +37,12 @@ export interface HistoryEntry {
   query: string
   sql: string
 }
+
+export interface SchemaColumn {
+  name: string
+  type: string
+  nullable: boolean
+  primary_key: boolean
+}
+
+export type Schema = Record<string, SchemaColumn[]>

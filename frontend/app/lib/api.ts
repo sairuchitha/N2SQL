@@ -1,5 +1,17 @@
 import type { ProviderConfig, AmbiguityResult, QueryResult } from "./types"
 
+export interface RawQueryResult {
+  columns: string[]
+  rows: (string | number | null)[][]
+  row_count: number
+}
+
+export interface PreviewResult {
+  table: string
+  columns: string[]
+  rows: (string | number | null)[][]
+}
+
 const BASE = "http://localhost:8000"
 
 export async function fetchSchema(connectionString: string) {
@@ -53,6 +65,38 @@ export async function runQuery(
   if (!res.ok) {
     const err = await res.json()
     throw new Error(err.detail || "Query failed")
+  }
+  return res.json()
+}
+
+export async function runSql(
+  sql: string,
+  connectionString: string
+): Promise<RawQueryResult> {
+  const res = await fetch(`${BASE}/run-sql`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sql, connection_string: connectionString }),
+  })
+  if (!res.ok) {
+    const err = await res.json()
+    throw new Error(err.detail || "SQL execution failed")
+  }
+  return res.json()
+}
+
+export async function previewTable(
+  table: string,
+  connectionString: string
+): Promise<PreviewResult> {
+  const res = await fetch(`${BASE}/preview`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ table, connection_string: connectionString }),
+  })
+  if (!res.ok) {
+    const err = await res.json()
+    throw new Error(err.detail || "Preview failed")
   }
   return res.json()
 }

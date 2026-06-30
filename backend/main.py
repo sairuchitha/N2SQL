@@ -46,6 +46,16 @@ class AmbiguityRequest(BaseModel):
     provider: ProviderConfig
 
 
+class RunSqlRequest(BaseModel):
+    sql: str
+    connection_string: str
+
+
+class PreviewRequest(BaseModel):
+    table: str
+    connection_string: str
+
+
 # ── Provider factory ──────────────────────────────────────────────────────────
 
 def build_provider(cfg: ProviderConfig) -> LLMProvider:
@@ -63,7 +73,7 @@ def build_provider(cfg: ProviderConfig) -> LLMProvider:
                 raise HTTPException(400, "Gemini API key required")
             return GeminiProvider(cfg.api_key, cfg.model or "gemini-1.5-pro")
         case _:
-            return OllamaProvider(cfg.model or "llama3.1")
+            return OllamaProvider(cfg.model or "llama3.1:8b")
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -118,6 +128,33 @@ async def run_nl_query(req: QueryRequest):
             "row_count": len(rows),
             "validation": validation,
         }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+
+@app.post("/run-sql")
+async def run_sql(req: RunSqlRequest):
+    """Execute raw SQL directly — no NL generation, no validation."""
+    try:
+        columns, rows = run_query(req.connection_string, req.sql)
+        return {"columns": columns, "rows": rows, "row_count": len(rows)}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+
+@app.post("/preview")
+async def preview_table(req: PreviewRequest):
+    """Return the first 5 rows of a table."""
+    try:
+        # Quote identifier to handle mixed-case table names (e.g. Chinook)
+        safe_table = req.table.replace('"', '')
+        sql = f'SELECT * FROM "{safe_table}" LIMIT 5'
+        columns, rows = run_query(req.connection_string, sql)
+        return {"columns": columns, "rows": rows, "table": req.table}
     except HTTPException:
         raise
     except Exception as e:

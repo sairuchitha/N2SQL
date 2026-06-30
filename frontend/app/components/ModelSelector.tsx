@@ -16,7 +16,7 @@ const PROVIDERS: { type: ProviderType; label: string; needsKey: boolean; placeho
   { type: "gemini",    label: "Gemini (Google)",        needsKey: true,  placeholder: "AIza..." },
 ]
 
-const OLLAMA_MODELS = ["llama3.1", "llama3.2", "mistral", "codellama", "sqlcoder"]
+const OLLAMA_MODELS = ["llama3.1:8b", "llama3.2:3b", "gemma3:4b", "mistral", "codellama", "sqlcoder"]
 const ANTHROPIC_MODELS = ["claude-sonnet-4-6", "claude-haiku-4-5-20251001", "claude-opus-4-8"]
 const OPENAI_MODELS = ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo"]
 const GEMINI_MODELS = ["gemini-1.5-pro", "gemini-1.5-flash", "gemini-2.0-flash"]
